@@ -1,38 +1,175 @@
-=== HASIL EVALUASI KUALITAS CTGAN ===
-  Mean_KS_Complement            : 0.8241
-  Mean_TVD_Complement           : 0.9809
-  Correlation_Similarity_Meta   : 0.8936
-  LogisticDetection_C2ST        : 0.5468
-  DCR_Mean                      : 40.7091
-  DCR_Min                       : 35.3687
-  Exact_Duplicates              : 0
+================================================================================
 
-Wasserstein Distance (Numeric Metadata):
-  - message_length      : 37.2703
-  - word_count          : 2.2783
-  - avg_word_length     : 0.4422
-  - url_count           : 0.1535
-  - digit_ratio         : 0.0140
-  - uppercase_ratio     : 0.0264
-  - exclamation_count   : 0.2502
-  - question_count      : 0.2992
+FINAL EXPERIMENT RESULTS - GROUP 8 (BINUS UNIVERSITY, 2026)
 
-Proporsi 0% -> F1: 0.9547, Recall: 0.9448
-Proporsi 5% -> F1: 0.9579, Recall: 0.9414
-Proporsi 10% -> F1: 0.958, Recall: 0.9448
-Proporsi 20% -> F1: 0.9617, Recall: 0.9517
-Proporsi 30% -> F1: 0.9634, Recall: 0.9517
-Proporsi 50% -> F1: 0.9567, Recall: 0.9517
-Proporsi 67% -> F1: 0.9585, Recall: 0.9552
-Proporsi 100% -> F1: 0.5899, Recall: 0.4241
+Mitigating Concept Drift & Class Imbalance in Messaging Fraud Detection
 
-=== TABEL PERBANDINGAN PROPORSI ===
- Synthetic_Prop_%  Real_SPAM  Syn_SPAM  Precision  Recall  F1_Score  ROC_AUC  FN_Missed_Spam  FP_False_Alarm
-                0       1016         0     0.9648  0.9448    0.9547   0.9959              16              10
-                5       1016        53     0.9750  0.9414    0.9579   0.9956              17               7
-               10       1016       113     0.9716  0.9448    0.9580   0.9944              16               8
-               20       1016       254     0.9718  0.9517    0.9617   0.9951              14               8
-               30       1016       435     0.9753  0.9517    0.9634   0.9957              14               7
-               50       1016      1016     0.9617  0.9517    0.9567   0.9952              14              11
-               67       1016      2063     0.9618  0.9552    0.9585   0.9954              13              11
-              100          0      1016     0.9685  0.4241    0.5899   0.9687             167               4
+Using Stabilized CTGAN Augmentation and CatBoost
+
+================================================================================
+
+
+
+1. EXPERIMENT CONFIGURATION (FINAL PIPELINE)
+
+--------------------------------------------------------------------------------
+
+- Dataset Source     : data/raw/ham_gabungan_unique.csv & spam_gabungan_unique.csv
+
+- Feature Set        : 781 Hybrid Features (768 IndoBERT mean-pooling + 13 Metadata)
+
+- PCA Reduction      : False (USE_PCA = False)
+
+- Data Split         : Stratified 70:10:20 (Train / Validation / Unseen Real Test)
+
+- Real SPAM (Train)  : 1,016 samples
+
+- Generator          : CTGAN (WGAN-GP + PacGAN, pac=10, epochs=100, generated=3,500)
+
+- Post-Filtering     : Nearest Neighbors Label Integrity Filter (k=5, Euclidean)
+
+- Classifier         : CatBoostClassifier (iterations=1000, lr=0.05, depth=6,
+
+                       eval_metric=F1, early_stopping_rounds=50 on Val set)
+
+- Evaluation Protocol: 5 Random Seeds [42, 100, 2024, 7, 99] (Mean +/- Std)
+
+- Comparison Baseline: SMOTE 30% (+435 synthetic SPAM samples)
+
+
+
+
+
+2. STAGE 1 & 2: CTGAN SYNTHETIC DATA QUALITY EVALUATION (781 FEATURES)
+
+--------------------------------------------------------------------------------
+
+Metric                              | Score       | Interpretation
+
+------------------------------------|-------------|-----------------------------
+
+Mean KS Complement (776 continuous) | 0.8241      | Solid marginal fidelity
+
+Mean TVD Complement (5 binary)      | 0.9809      | Very high binary fidelity
+
+Correlation Similarity (Metadata)   | 0.8936      | Strong pair-trend preservation
+
+LogisticDetection (C2ST)            | 0.5468      | Moderate joint distribution gap
+
+DCR Mean / Min                      | 40.71/35.37 | Safe from overfitting (Min > 0)
+
+Exact Duplicates                    | 0           | No memorization / privacy safe
+
+
+
+[Note on PCA Ablation (Why USE_PCA = False was chosen)]
+
+An ablation with 64 PCA components (77 total features, 74.67% explained variance,
+
+250 epochs) yielded nearly identical peak F1 (0.9635 vs 0.9634 single-seed), but
+
+severely degraded CTGAN quality metrics (Mean KS dropped to 0.7430; C2ST dropped
+
+to 0.1651; NN filter discarded 701/3,500 samples). Therefore, the full 781-feature
+
+pipeline (USE_PCA = False) was selected as the final configuration.
+
+
+
+
+
+3. STAGE 3: CATBOOST PROPORTIONAL MIXING RESULTS (5-SEED AVERAGE, 781 FEATURES)
+
+--------------------------------------------------------------------------------
+
+Scenario          | Real+Syn SPAM | Precision (Mean+/-Std) | Recall (Mean+/-Std)    | F1-Score (Mean+/-Std)  | ROC-AUC | Avg FN | Avg FP
+
+------------------|---------------|------------------------|------------------------|------------------------|---------|--------|-------
+
+CTGAN 0% (Base)   | 1016 + 0      | 0.9717 +/- 0.0064      | 0.9455 +/- 0.0062      | 0.9584 +/- 0.0034      | 0.9959  | 15.8   | 8.0
+
+CTGAN 5%          | 1016 + 53     | 0.9710 +/- 0.0029      | 0.9448 +/- 0.0034      | 0.9577 +/- 0.0019      | 0.9954  | 16.0   | 8.2
+
+CTGAN 10%         | 1016 + 113    | 0.9738 +/- 0.0040      | 0.9476 +/- 0.0029      | 0.9605 +/- 0.0029      | 0.9956  | 15.2   | 7.4
+
+CTGAN 20% (BEST)  | 1016 + 254    | 0.9712 +/- 0.0044      | 0.9531 +/- 0.0039      | 0.9621 +/- 0.0014      | 0.9955  | 13.6   | 8.2
+
+CTGAN 30%         | 1016 + 435    | 0.9725 +/- 0.0029      | 0.9503 +/- 0.0031      | 0.9613 +/- 0.0023      | 0.9951  | 14.4   | 7.8
+
+CTGAN 50%         | 1016 + 1016   | 0.9645 +/- 0.0074      | 0.9545 +/- 0.0045      | 0.9595 +/- 0.0059      | 0.9946  | 13.2   | 10.2
+
+CTGAN 67% (1:1)   | 1016 + 2063   | 0.9626 +/- 0.0084      | 0.9579 +/- 0.0029      | 0.9603 +/- 0.0049      | 0.9948  | 12.2   | 10.8
+
+CTGAN 100% (TSTR) | 0 + 1016      | 0.9177 +/- 0.0712      | 0.5152 +/- 0.1137      | 0.6506 +/- 0.0784      | 0.9409  | 140.6  | 15.8
+
+------------------|---------------|------------------------|------------------------|------------------------|---------|--------|-------
+
+SMOTE 30% (Comp.) | 1016 + 435    | 0.9684 +/- 0.0041      | 0.9503 +/- 0.0019      | 0.9593 +/- 0.0019      | 0.9960  | 14.4   | 9.0
+
+
+
+
+
+4. KEY FINDINGS & CONCLUSIONS
+
+--------------------------------------------------------------------------------
+
+1. Optimal Mixing Ratio (Sweet Spot):
+
+   CTGAN 20% (1,016 real + 254 synthetic SPAM) achieved the highest F1-Score
+
+   (0.9621) with the lowest variance (+/- 0.0014 vs baseline +/- 0.0034),
+
+   reducing average missed spam (FN) from 15.8 to 13.6 while maintaining
+
+   high precision (0.9712).
+
+
+
+2. CTGAN Outperforms SMOTE:
+
+   At the exact same augmentation volume (+435 samples / 30%), CTGAN 30%
+
+   (F1 = 0.9613, Precision = 0.9725, Avg FP = 7.8) outperformed SMOTE 30%
+
+   (F1 = 0.9593, Precision = 0.9684, Avg FP = 9.0). CTGAN 20% outperformed
+
+   SMOTE by an even wider margin (F1 = 0.9621).
+
+
+
+3. Precision-Recall Trade-off (20% vs 67% Balanced):
+
+   Forcing a 1:1 class balance (CTGAN 67%) achieved the highest Recall (0.9579,
+
+   Avg FN = 12.2), but degraded Precision to 0.9626 (Avg FP increased to 10.8)
+
+   and widened F1 variance (+/- 0.0049).
+
+
+
+4. Pure Synthetic Limitation (100% TSTR):
+
+   Training solely on synthetic SPAM (CTGAN 100%) caused severe performance
+
+   degradation (F1 = 0.6506 +/- 0.0784, Recall = 0.5152, Avg FN = 140.6),
+
+   confirming that synthetic tabular data is best used as moderate augmentation
+
+   (20%-30% TATR) rather than a full replacement for real data.
+
+
+
+
+
+5. OUTPUT ARTIFACTS
+
+--------------------------------------------------------------------------------
+
+- results/ctgan_metrics_781.csv          : CTGAN fidelity, detection & privacy metrics
+
+- results/final_multiseed_comparison.csv : 5-seed CatBoost + SMOTE comparison table
+
+- results/proportion_curve.png           : Performance curve plot (0%-67% + SMOTE)
+
+================================================================================
